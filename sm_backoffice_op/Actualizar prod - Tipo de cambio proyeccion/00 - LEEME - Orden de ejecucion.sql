@@ -1,0 +1,59 @@
+-- ════════════════════════════════════════════════════════════════════════════════════
+-- ███ ACTUALIZAR PRODUCCIÓN — sm_backoffice_op — Tipo de cambio en proyección (Plan de Hornos) ███
+-- ════════════════════════════════════════════════════════════════════════════════════
+-- Este archivo NO se ejecuta: es la guía. Los scripts se corren en el orden de su número.
+--
+-- PROBLEMA
+--   PDS (SM_BO_DW.PDS.pds_ventas_proyectada) carga la venta proyectada en QUETZALES para
+--   todos los negocios. fct_factor_sku de SMSV y SMUS se calcula con su venta real en USD.
+--   El plan multiplicaba quetzales por un factor en dólares: proyección ~7.8x inflada en
+--   todos los productos de SMSV y SMUS (ej. 2089 en 503163: 350 bolsas en vez de ~45).
+--
+-- SOLUCIÓN
+--   plh_pla_GenerarPlan divide la venta proyectada entre 7.8 (tasa fija) cuando el negocio
+--   tiene neg_moneda = 'USD'. Guatemala no cambia. Sin tablas nuevas.
+--
+-- ─── ORDEN ──────────────────────────────────────────────────────────────────────────
+--
+--   01  Control previo (solo lectura)          No escribe. Ver alcance y versión del SP.
+--   02  Fix SP plh_pla_GenerarPlan             Planes que se generen a partir de ahora.
+--   03  Fix proyeccion planes generados        Planes ya generados desde hoy (no cerrados).
+--
+--   El 02 va ANTES del 03 para que no se generen planes inflados entre uno y otro.
+--
+-- ─── CÓMO CORRER 02 Y 03 ────────────────────────────────────────────────────────────
+--
+--   1. Abrir el script en una ventana NUEVA, conectado a sm_backoffice_op de PRODUCCIÓN.
+--   2. Ejecutarlo completo: corre en transacción y NO confirma solo.
+--   3. Revisar los controles (abajo).
+--   4. En LA MISMA ventana: COMMIT TRANSACTION; (o ROLLBACK TRANSACTION; si algo no cuadra).
+--   5. SELECT @@TRANCOUNT; debe dar 0. Una transacción abierta bloquea la generación y
+--      edición de planes en la app.
+--
+-- ─── QUÉ REVISAR ────────────────────────────────────────────────────────────────────
+--
+--   01  A: salen SMSV y SMUS.
+--       B: base_reparto_secuencial = 1 y base_extraordinarias = 1. Si alguna es 0, el SP de
+--          prod no es la versión del repo: NO correr el 02, comparar con
+--          EXEC sp_helptext 'plh.plh_pla_GenerarPlan'; y avisar.
+--       C: filas_pds = 1 en todos los planes.
+--
+--   02  tiene_tipo_cambio = 1, filtra_por_moneda = 1, transaccion_abierta = 1 → COMMIT.
+--
+--   03  "Control ANTES": total_nuevo ≈ total_anterior / 7.8 en cada plan.
+--       Caso 2089 / 503163: ~897 unidades (~45 bolsas).
+--       Cuadre de horneadas: VACÍO.
+--       Si se corre de nuevo después del COMMIT, no debe encontrar nada que cambiar.
+--
+-- ─── NOTAS ──────────────────────────────────────────────────────────────────────────
+--
+--   - El 03 NO cambia la cantidad a hornear ya capturada: si alguien la llenó con la
+--     proyección inflada, la tienda debe revisarla.
+--   - Si cambia la tasa, se ajusta @TasaCambioGtqUsd en el SP (y en el 03 si hay que
+--     recalcular planes).
+--
+-- ─── SI HAY QUE VOLVER ATRÁS ────────────────────────────────────────────────────────
+--
+--   02: volver a crear el SP desde la versión anterior (StoredProceduresFinal/03_Plan.sql
+--       de la rama main).
+--   03: correr el mismo cálculo multiplicando por 7.8 en vez de dividir (o regenerar el plan).

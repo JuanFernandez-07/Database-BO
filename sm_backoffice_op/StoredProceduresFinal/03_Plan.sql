@@ -66,6 +66,20 @@ BEGIN
         WHERE vp.tienda = @TiendaCodigo
           AND vp.fecha  = @Fecha;
 
+        -- PDS (SM_BO_DW.PDS.pds_ventas_proyectada) carga la venta proyectada SIEMPRE en
+        -- quetzales, pero fct_factor_sku de los negocios en dólares (SMSV, SMUS) se calcula
+        -- con su venta real en USD. Para comparar en la misma moneda, la venta proyectada
+        -- de esos negocios se convierte a USD con tasa fija.
+        DECLARE @TasaCambioGtqUsd DECIMAL(18,4) = 7.8;
+
+        IF EXISTS (
+            SELECT 1
+            FROM plh.Vw_plh_neg_Negocios n
+            WHERE CAST(n.neg_codigo AS NVARCHAR(20)) = @CodigoNeg
+              AND n.neg_moneda = 'USD'
+        )
+            SET @VentaProyectada = @VentaProyectada / @TasaCambioGtqUsd;
+
         DECLARE @DiaSemanaPlh TINYINT =
             CASE DATEPART(WEEKDAY, @Fecha)
                 WHEN 1 THEN 7
