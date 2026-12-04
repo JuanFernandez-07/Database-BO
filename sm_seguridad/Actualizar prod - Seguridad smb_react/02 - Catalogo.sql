@@ -1,15 +1,15 @@
 -- ════════════════════════════════════════════════════════════════════════════════════
--- ███ SE CORRE EN AZURE, base sm_seguridad ███          (2 de 3)
+-- ███ SE CORRE EN AZURE, base sm_seguridad ███          (PROD 02 de 06)
 -- Seguridad y navegación propias de smb_react / smb_net — CATÁLOGO
 -- ════════════════════════════════════════════════════════════════════════════════════
--- Requiere 01_seg_Estructura.sql confirmado.
+-- Requiere 01 confirmado.
 --
 -- Carga:
 --   - Menús, submenús, módulos y submódulos de las pantallas actuales de smb_react.
 --     Operaciones → Producción → Plan de Hornos → (9 pantallas). El resto replica los grupos actuales
 --     del sidebar; se reorganiza después desde Administración → Seguridad.
 --   - 22 permisos: uno "ver" por pantalla (15) + los 7 privilegios numéricos actuales como claves.
---   - Equivalencias path/privilegio anterior → permiso nuevo (las usa 03_seg_Migracion.sql).
+--   - Equivalencias path/privilegio anterior → permiso nuevo (las usa 05 - Migracion de roles).
 -- Los paths no cambian: rutas, RequiereModulo y pre-auth desde smb siguen funcionando.
 --
 -- Idempotente (busca por nombre, clave y path). Transacción sin COMMIT automático.
@@ -19,7 +19,7 @@ GO
 SET XACT_ABORT ON;
 
 IF OBJECT_ID(N'seg.acc_peq_permiso_equivalencia', N'U') IS NULL
-    THROW 50060, 'No existe la estructura del esquema seg. Correr y confirmar primero 01_seg_Estructura.sql.', 1;
+    THROW 50060, 'No existe la estructura del esquema seg. Correr y confirmar primero 01 - Estructura.', 1;
 
 DECLARE @usuarioScript VARCHAR(100) = 'SCRIPT';
 

@@ -1,21 +1,23 @@
 -- ════════════════════════════════════════════════════════════════════════════════════
--- ███ SE CORRE EN AZURE, base sm_seguridad ███          (3 de 3)
+-- ███ SE CORRE EN AZURE, base sm_seguridad ███          (PROD 05 de 06)
 -- Seguridad y navegación propias de smb_react / smb_net — MIGRACIÓN de roles y asignaciones
 -- ════════════════════════════════════════════════════════════════════════════════════
--- Requiere 01 y 02 confirmados. Solo LEE el modelo anterior (sct); solo ESCRIBE en seg.
+-- Requiere 01 a 04 confirmados.
+-- Solo LEE sct; solo ESCRIBE en seg.
 --
 -- Reglas (genéricas, sin códigos fijos: sirve igual en dev y en producción):
---   1. Solo se migra lo que corresponde a pantallas de smb_react (lo que está en
---      seg.acc_peq_permiso_equivalencia). Roles que solo tienen módulos de Laravel no se migran;
---      de un rol mixto pasa únicamente su parte de smb_react.
+--   1. Solo se migra lo que tiene equivalencia en seg.acc_peq_permiso_equivalencia (pantallas de
+--      smb_react y, con 04 - Modulos Laravel, las pantallas de Laravel del menú).
 --   2. Permisos de un rol anterior en un negocio = pantallas (seg_rmo_rol_modulo activo)
 --      + privilegios (SEG_RPR_ROL_PRIVILEGIO activo o NULL) de ESE negocio.
 --   3. Solo roles anteriores activos (rol_estado = 1) y asignaciones activas (uro_estado = 1)
 --      de usuarios que existan en sct.seg_usu_usuario.
---   4. Roles con el mismo nombre → UN solo rol nuevo (los roles ya no son por negocio).
---      Si sus permisos eran distintos según el negocio, el rol nuevo recibe la UNIÓN: nadie pierde
---      accesos, pero alguien puede ganar en un negocio donde tenía menos (ver validación A2).
---   5. Usuario + rol anterior + negocio → usuario + rol nuevo + mismo negocio.
+--   4. Los roles son INDEPENDIENTES POR NEGOCIO aunque se llamen igual: cada rol anterior de cada
+--      negocio pasa a ser su propio rol nuevo, con el MISMO NOMBRE y su negocio en rol_codigo_neg.
+--      Si en un mismo negocio hay varios roles con el mismo nombre, el de código menor conserva el
+--      nombre y los demás quedan "Nombre (código anterior)" (se pueden renombrar desde Roles).
+--      Así nadie gana permisos que hoy no tiene (A2 debe salir vacía).
+--   5. Usuario + rol anterior + negocio → usuario + rol nuevo (de ese negocio) + mismo negocio.
 --
 -- Reejecutable mientras el modelo nuevo no esté en uso: borra lo migrado antes y lo reconstruye.
 -- Se niega a correr si encuentra roles o asignaciones creados por alguien distinto de MIGRACION
@@ -23,8 +25,7 @@
 --
 -- Validaciones al final:
 --   A.  Nadie pierde (debe salir VACÍA): permisos que un usuario tenía en un negocio y ya no tiene.
---   A2. Informativa: permisos que un usuario GANA en un negocio por unificar roles con el mismo
---       nombre. Revisar antes del COMMIT; si alguno no corresponde, se ajusta después en Roles.
+--   A2. Nadie gana (debe salir VACÍA): permisos que un usuario no tenía en un negocio y ahora sí.
 --   B. Informativa: privilegios que hoy smb_net concede desde OTRO negocio (defecto actual de
 --      GetPrivilegiosUsuarioAsync, que no filtra por negocio). Con el modelo nuevo dejan de aplicar.
 --   C. Informativa: roles inactivos que hoy dan acceso en smb_react (smb_net no revisa rol_estado).
@@ -38,7 +39,7 @@ SET XACT_ABORT ON;
 DECLARE @usuarioScript VARCHAR(100) = 'MIGRACION';
 
 IF NOT EXISTS (SELECT 1 FROM seg.acc_peq_permiso_equivalencia)
-    THROW 50070, 'No hay catálogo de permisos. Correr y confirmar primero 02_seg_Catalogo.sql.', 1;
+    THROW 50070, 'No hay catálogo de permisos. Correr y confirmar primero 02 - Catalogo.', 1;
 
 IF EXISTS (SELECT 1 FROM seg.acc_rol_rol         WHERE rol_created_by <> @usuarioScript)
    OR EXISTS (SELECT 1 FROM seg.acc_uro_usuario_rol WHERE uro_created_by <> @usuarioScript)
@@ -54,7 +55,7 @@ BEGIN TRAN;
     DELETE FROM seg.acc_uro_usuario_rol;      -- todo es de MIGRACION (validado arriba)
     DELETE FROM seg.acc_rol_rol;              -- cascada: acc_rpe_rol_permiso y acc_rmi_rol_migracion
 
-    -- ─── 1. Permisos de cada rol anterior en cada negocio (solo smb_react) ──
+    -- ─── 1. Permisos de cada rol anterior en cada negocio ───────────────────
     -- COLLATE DATABASE_DEFAULT: tempdb puede tener otra collation que sm_seguridad
     CREATE TABLE #otorgado (
         neg INT          NOT NULL,
@@ -95,32 +96,36 @@ BEGIN TRAN;
     WHERE r.rol_estado = 1
     GROUP BY o.neg, o.rol, LTRIM(RTRIM(r.rol_nombre));
 
-    -- ─── 3. Un rol nuevo por nombre (sin importar el negocio) ───────────────
-    -- variantes > 1: el mismo nombre tenía permisos distintos según el negocio; se unifica con la unión.
+    -- ─── 3. Un rol nuevo por cada rol anterior y negocio (mismo nombre) ─────
     CREATE TABLE #rolNuevo (
-        nombre    NVARCHAR(200) COLLATE DATABASE_DEFAULT NOT NULL PRIMARY KEY,
-        negocios  VARCHAR(200)  COLLATE DATABASE_DEFAULT NOT NULL,
-        variantes INT           NOT NULL
+        neg              INT           NOT NULL,
+        rol              VARCHAR(100)  COLLATE DATABASE_DEFAULT NOT NULL,
+        nombre           NVARCHAR(200) COLLATE DATABASE_DEFAULT NOT NULL,
+        nombre_anterior  NVARCHAR(200) COLLATE DATABASE_DEFAULT NOT NULL,
+        PRIMARY KEY (neg, rol),
+        UNIQUE (neg, nombre)
     );
 
-    INSERT INTO #rolNuevo (nombre, negocios, variantes)
-    SELECT nombre,
-           STRING_AGG(CAST(neg AS VARCHAR(10)), ', ') WITHIN GROUP (ORDER BY neg),
-           COUNT(DISTINCT firma)
-    FROM #rolNeg
-    GROUP BY nombre;
+    INSERT INTO #rolNuevo (neg, rol, nombre, nombre_anterior)
+    SELECT x.neg, x.rol,
+           CASE WHEN x.orden = 1 THEN x.nombre ELSE CONCAT(x.nombre, N' (', x.rol, N')') END,
+           x.nombre
+    FROM (SELECT neg, rol, nombre,
+                 ROW_NUMBER() OVER (PARTITION BY neg, nombre ORDER BY TRY_CAST(rol AS INT), rol) AS orden
+          FROM #rolNeg) x;
 
     -- ─── 4. Roles nuevos ────────────────────────────────────────────────────
-    INSERT INTO seg.acc_rol_rol (rol_nombre, rol_descripcion, rol_estado, rol_created_by, rol_updated_by)
+    INSERT INTO seg.acc_rol_rol (rol_codigo_neg, rol_nombre, rol_descripcion, rol_estado, rol_created_by, rol_updated_by)
     -- La descripción queda vacía: el origen de cada rol queda en seg.acc_rmi_rol_migracion.
-    SELECT r.nombre, NULL, 1, @usuarioScript, @usuarioScript
-    FROM #rolNuevo r;
+    SELECT v.neg, v.nombre, NULL, 1, @usuarioScript, @usuarioScript
+    FROM #rolNuevo v;
 
     -- ─── 5. Trazabilidad rol anterior (negocio, código) → rol nuevo ─────────
     INSERT INTO seg.acc_rmi_rol_migracion (rmi_codigo_neg, rmi_codigo_rol_anterior, rmi_codigo_rol, rmi_firma)
     SELECT rn.neg, rn.rol, nr.rol_codigo, rn.firma
     FROM #rolNeg rn
-    JOIN seg.acc_rol_rol nr ON nr.rol_nombre = rn.nombre;
+    JOIN #rolNuevo v        ON v.neg = rn.neg AND v.rol = rn.rol
+    JOIN seg.acc_rol_rol nr ON nr.rol_codigo_neg = v.neg AND nr.rol_nombre = v.nombre;
 
     -- ─── 6. Permisos de cada rol nuevo ──────────────────────────────────────
     INSERT INTO seg.acc_rpe_rol_permiso (rpe_codigo_rol, rpe_codigo_per, rpe_created_by)
@@ -148,18 +153,19 @@ BEGIN TRAN;
            (SELECT COUNT(*) FROM seg.acc_uro_usuario_rol)                  AS asignaciones,
            (SELECT COUNT(DISTINCT uro_codigo_usu) FROM seg.acc_uro_usuario_rol) AS usuarios;
 
-    -- Roles nuevos: origen, permisos y usuarios
-    SELECT 'DESPUES' AS momento, r.rol_codigo, r.rol_nombre,
-           v.negocios,
-           CASE WHEN v.variantes > 1 THEN 'REVISAR: tenía permisos distintos por negocio; se unificó (ver A2)' ELSE '' END AS observacion,
+    -- Roles nuevos: negocio, origen, permisos y usuarios
+    SELECT 'DESPUES' AS momento, r.rol_codigo, r.rol_codigo_neg AS negocio, r.rol_nombre,
+           v.rol AS rol_anterior,
+           CASE WHEN v.nombre <> v.nombre_anterior
+                THEN 'Renombrado: en este negocio hay otro rol con el mismo nombre' ELSE '' END AS observacion,
            (SELECT STRING_AGG(p.per_clave, ', ') WITHIN GROUP (ORDER BY p.per_clave)
             FROM seg.acc_rpe_rol_permiso rpe JOIN seg.acc_per_permiso p ON p.per_codigo = rpe.rpe_codigo_per
             WHERE rpe.rpe_codigo_rol = r.rol_codigo) AS permisos,
            (SELECT COUNT(DISTINCT u.uro_codigo_usu) FROM seg.acc_uro_usuario_rol u
             WHERE u.uro_codigo_rol = r.rol_codigo) AS usuarios
     FROM seg.acc_rol_rol r
-    JOIN #rolNuevo v ON v.nombre = r.rol_nombre
-    ORDER BY r.rol_nombre;
+    JOIN #rolNuevo v ON v.neg = r.rol_codigo_neg AND v.nombre = r.rol_nombre
+    ORDER BY v.nombre_anterior, r.rol_codigo_neg, r.rol_nombre;
 
     -- ─── A / A2. Permisos por usuario y negocio, antes vs después ───────────
     WITH antes AS (
@@ -180,7 +186,7 @@ BEGIN TRAN;
         SELECT 'A. PIERDE - debe salir vacío' AS validacion, usu, neg, per
         FROM (SELECT usu, neg, per FROM antes EXCEPT SELECT usu, neg, per FROM despues) a
         UNION ALL
-        SELECT 'A2. GANA por unificar roles (informativo)' AS validacion, usu, neg, per
+        SELECT 'A2. GANA - debe salir vacío' AS validacion, usu, neg, per
         FROM (SELECT usu, neg, per FROM despues EXCEPT SELECT usu, neg, per FROM antes) d
     )
     SELECT d.validacion, d.usu, d.neg, p.per_clave
@@ -226,7 +232,7 @@ BEGIN TRAN;
     ORDER BY r.rol_nombre, r.rol_codigo_neg;
 
 -- Revisar los resultados y ejecutar UNA de estas dos líneas:
- COMMIT;
+-- COMMIT;
 -- ROLLBACK;
 
 

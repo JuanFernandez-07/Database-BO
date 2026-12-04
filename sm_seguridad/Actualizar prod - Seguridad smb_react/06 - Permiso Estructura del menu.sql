@@ -1,8 +1,8 @@
 -- ════════════════════════════════════════════════════════════════════════════════════
--- ███ SE CORRE EN AZURE, base sm_seguridad ███          (5)
+-- ███ SE CORRE EN AZURE, base sm_seguridad ███          (PROD 06 de 06)
 -- Permiso para administrar la ESTRUCTURA DEL MENÚ (solo Sistemas)
 -- ════════════════════════════════════════════════════════════════════════════════════
--- Requiere 01 a 04 confirmados.
+-- Requiere 01 a 05 confirmados.
 --
 -- Crea el permiso admin.seguridad.estructura, acción de la pantalla Seguridad:
 --   - smb_react muestra la pestaña "Estructura del menú" solo a quien lo tiene.
@@ -10,8 +10,8 @@
 --     submódulos y permisos (con solo admin.seguridad.ver se administran roles y usuarios).
 --
 -- Se asigna a los roles POR NOMBRE (no por código: los códigos cambian entre dev y producción).
--- Ajustar @roles si el rol de Sistemas se llama distinto. También toma las variantes por negocio que
--- pudo dejar una migración anterior ("CDI Sistemas (Neg 1)", ...).
+-- Ajustar @roles si el rol de Sistemas se llama distinto (dev: 'CDI Sistemas'; producción: 'Sistemas').
+-- Los roles son por negocio: el nombre exacto toma el rol de Sistemas de TODOS los negocios.
 -- Después se puede dar o quitar desde Administración → Seguridad → Roles (aparece bajo Seguridad).
 --
 -- Idempotente. Transacción sin COMMIT automático.
@@ -21,21 +21,21 @@ GO
 SET XACT_ABORT ON;
 
 IF OBJECT_ID(N'seg.acc_per_permiso', N'U') IS NULL
-    THROW 50090, 'No existe la estructura del esquema seg. Correr 01 a 04 primero.', 1;
+    THROW 50090, 'No existe la estructura del esquema seg. Correr 01 a 05 primero.', 1;
 
 DECLARE @usuarioScript VARCHAR(100) = 'SCRIPT';
 DECLARE @clave         VARCHAR(150) = 'admin.seguridad.estructura';
 
 DECLARE @roles TABLE (nombre NVARCHAR(200) PRIMARY KEY);
 INSERT INTO @roles (nombre) VALUES
-    (N'CDI Sistemas');
+    (N'Sistemas');   -- nombre del rol de Sistemas en PRODUCCIÓN
 
--- Roles que recibirán el permiso (nombre exacto o variante "Nombre (Neg x)")
+-- Roles que recibirán el permiso (el rol con ese nombre en cada negocio)
 DECLARE @destino TABLE (rol_codigo INT PRIMARY KEY, rol_nombre NVARCHAR(200));
 INSERT INTO @destino (rol_codigo, rol_nombre)
 SELECT r.rol_codigo, r.rol_nombre
 FROM seg.acc_rol_rol r
-JOIN @roles x ON r.rol_nombre = x.nombre OR r.rol_nombre LIKE x.nombre + N' (Neg %';
+JOIN @roles x ON r.rol_nombre = x.nombre;
 
 IF NOT EXISTS (SELECT 1 FROM @destino)
     THROW 50091, 'No se encontró ningún rol con los nombres de @roles. Revisar el nombre del rol de Sistemas.', 1;

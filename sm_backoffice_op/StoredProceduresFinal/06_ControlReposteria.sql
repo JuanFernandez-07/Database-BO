@@ -128,6 +128,8 @@ BEGIN
       AND e.prh_fecha                    = @Fecha
       AND e.prh_fecha_fin_horneado       IS NOT NULL
       AND c.cat_aplica_control_reposteria = 1
+      -- Pedido Extra (900-999) se recepciona y cierra en su propio flujo: no lleva Cantidad Final.
+      AND e.prh_hor_numero_secuencia NOT BETWEEN 900 AND 999
       AND NOT EXISTS (
             SELECT 1 FROM plh.plh_rot_rotacion r
             WHERE r.rot_codigo_neg           = e.prh_codigo_neg

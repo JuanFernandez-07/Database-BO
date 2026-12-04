@@ -14,7 +14,7 @@
 --   seg.nav_smo_submodulo   Submódulo       (nivel 4, siempre pantalla)
 -- Seguridad (RBAC con alcance por negocio):
 --   seg.acc_per_permiso             Permiso con clave de texto (plan-hornos.devolucion.cerrar-dia-cocina)
---   seg.acc_rol_rol                 Rol global (definido una sola vez)
+--   seg.acc_rol_rol                 Rol de un negocio (independiente por negocio aunque se llame igual)
 --   seg.acc_rpe_rol_permiso         Permisos de cada rol
 --   seg.acc_uro_usuario_rol         Usuario + rol + negocio
 -- Migración (trazabilidad con el modelo anterior):
@@ -151,6 +151,7 @@ BEGIN TRAN;
     IF OBJECT_ID(N'seg.acc_rol_rol', N'U') IS NULL
         CREATE TABLE seg.acc_rol_rol (
             rol_codigo       INT IDENTITY(1,1) NOT NULL,
+            rol_codigo_neg   INT               NOT NULL,   -- negocio del rol (lógica, sin FK): los roles son independientes por negocio
             rol_nombre       NVARCHAR(200)     NOT NULL,
             rol_descripcion  NVARCHAR(300)     NULL,
             rol_estado       BIT               NOT NULL CONSTRAINT DF_acc_rol_rol_estado     DEFAULT (1),
@@ -158,8 +159,10 @@ BEGIN TRAN;
             rol_created_at   DATETIME          NOT NULL CONSTRAINT DF_acc_rol_rol_created_at DEFAULT (GETDATE()),
             rol_updated_by   VARCHAR(100)      NOT NULL,
             rol_updated_at   DATETIME          NOT NULL CONSTRAINT DF_acc_rol_rol_updated_at DEFAULT (GETDATE()),
-            CONSTRAINT PK_acc_rol_rol        PRIMARY KEY CLUSTERED (rol_codigo),
-            CONSTRAINT UQ_acc_rol_rol_nombre UNIQUE (rol_nombre)
+            CONSTRAINT PK_acc_rol_rol                 PRIMARY KEY CLUSTERED (rol_codigo),
+            CONSTRAINT UQ_acc_rol_rol_negocio_nombre  UNIQUE (rol_codigo_neg, rol_nombre),
+            -- Destino de la FK compuesta de acc_uro_usuario_rol (un rol solo se asigna en su negocio)
+            CONSTRAINT UQ_acc_rol_rol_codigo_negocio  UNIQUE (rol_codigo, rol_codigo_neg)
         );
 
     IF OBJECT_ID(N'seg.acc_rpe_rol_permiso', N'U') IS NULL
@@ -190,7 +193,9 @@ BEGIN TRAN;
             uro_updated_by   VARCHAR(100)      NOT NULL,
             uro_updated_at   DATETIME          NOT NULL CONSTRAINT DF_acc_uro_usuario_rol_updated_at DEFAULT (GETDATE()),
             CONSTRAINT PK_acc_uro_usuario_rol         PRIMARY KEY CLUSTERED (uro_codigo),
-            CONSTRAINT FK_acc_uro_usuario_rol_rol     FOREIGN KEY (uro_codigo_rol) REFERENCES seg.acc_rol_rol (rol_codigo),
+            -- El rol debe ser del mismo negocio de la asignación
+            CONSTRAINT FK_acc_uro_usuario_rol_rol_negocio FOREIGN KEY (uro_codigo_rol, uro_codigo_neg)
+                REFERENCES seg.acc_rol_rol (rol_codigo, rol_codigo_neg),
             CONSTRAINT UQ_acc_uro_usuario_rol_usu_rol_neg UNIQUE (uro_codigo_usu, uro_codigo_rol, uro_codigo_neg)
         );
 

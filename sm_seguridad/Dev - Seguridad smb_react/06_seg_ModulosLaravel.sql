@@ -69,7 +69,8 @@ INSERT INTO @contabilidad VALUES
     (N'Lectura de Cajas',   NULL,      N'computer-desktop', 3),   -- después de Resumen (1) y Ranking (2)
     (N'Cuadre de Delivery', N'Cierre', N'truck',            1),
     (N'Corte de Caja',      N'Cierre', N'banknotes',        2),
-    (N'Cierre de Día',      N'Cierre', N'calendar-days',    3);
+    (N'Cierre de Día',      N'Cierre', N'calendar-days',    3),   -- así se llama en dev
+    (N'Cierre Día',         N'Cierre', N'calendar-days',    3);   -- así se llama en producción
 
 -- ─── Pantallas de Laravel elegidas (lectura de sct) ─────────────────────────
 -- tipo M = módulo con pantalla; S = submódulo de un agrupador
@@ -136,9 +137,13 @@ SELECT 'AVISO - regla sin pantallas en Laravel' AS aviso, r.menu_sct, r.path_sct
 FROM @reglas r
 WHERE NOT EXISTS (SELECT 1 FROM #laravel l WHERE l.menu = r.menu AND ISNULL(l.submenu, N'') = ISNULL(r.submenu, N'') AND l.padre IS NULL AND l.icono = r.icono_modulo);
 
+-- (una pantalla con dos nombres posibles, misma posición, solo avisa si no existe ninguno)
 SELECT 'AVISO - pantalla de CONTABILIDAD esperada que no existe en esta base' AS aviso, c.nombre_sct
 FROM @contabilidad c
-WHERE NOT EXISTS (SELECT 1 FROM #sct s WHERE s.menu_sct = N'CONTABILIDAD' AND s.mod_nombre = c.nombre_sct);
+WHERE NOT EXISTS (SELECT 1 FROM #sct s WHERE s.menu_sct = N'CONTABILIDAD' AND s.mod_nombre = c.nombre_sct)
+  AND NOT EXISTS (SELECT 1 FROM @contabilidad c2
+                  JOIN #sct s2 ON s2.menu_sct = N'CONTABILIDAD' AND s2.mod_nombre = c2.nombre_sct
+                  WHERE ISNULL(c2.padre, N'') = ISNULL(c.padre, N'') AND c2.orden = c.orden);
 
 SELECT 'AVISO - pantalla de CONTABILIDAD fuera de la estructura (se agrega como módulo de Ventas)' AS aviso, s.mod_nombre, s.mod_path
 FROM #sct s
@@ -258,7 +263,7 @@ BEGIN TRAN;
 
 -- Revisar los resultados y ejecutar UNA de estas dos líneas.
 -- Luego volver a correr 03_seg_Migracion.sql y 05_seg_PermisoEstructuraMenu.sql.
- COMMIT;
+-- COMMIT;
 -- ROLLBACK;
 
 DROP TABLE IF EXISTS #laravel;

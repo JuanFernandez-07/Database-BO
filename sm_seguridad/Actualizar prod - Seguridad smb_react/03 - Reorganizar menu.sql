@@ -1,8 +1,8 @@
 -- ════════════════════════════════════════════════════════════════════════════════════
--- ███ SE CORRE EN AZURE, base sm_seguridad ███          (4 de 4)
+-- ███ SE CORRE EN AZURE, base sm_seguridad ███          (PROD 03 de 06)
 -- Seguridad y navegación propias de smb_react — ESTRUCTURA FINAL DEL MENÚ
 -- ════════════════════════════════════════════════════════════════════════════════════
--- Requiere 01, 02 y 03 confirmados. Solo toca el esquema seg (navegación); no cambia permisos,
+-- Requiere 01 y 02 confirmados. Solo toca el esquema seg (navegación); no cambia permisos,
 -- roles ni asignaciones: cada pantalla conserva su permiso "ver", solo cambia de lugar.
 --
 -- Resultado:
@@ -24,7 +24,7 @@ GO
 SET XACT_ABORT ON;
 
 IF OBJECT_ID(N'seg.nav_mnu_menu', N'U') IS NULL
-    THROW 50080, 'No existe la estructura del esquema seg. Correr 01, 02 y 03 primero.', 1;
+    THROW 50080, 'No existe la estructura del esquema seg. Correr 01 y 02 primero.', 1;
 
 DECLARE @usuarioScript VARCHAR(100) = 'SCRIPT';
 
@@ -173,5 +173,5 @@ BEGIN TRAN;
     ORDER BY mn.mnu_orden, sm.smn_orden, mo.mod_orden, so.smo_orden;
 
 -- Revisar los resultados y ejecutar UNA de estas dos líneas:
- COMMIT;
+-- COMMIT;
 -- ROLLBACK;
