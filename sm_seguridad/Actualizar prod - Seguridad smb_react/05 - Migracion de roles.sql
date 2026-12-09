@@ -1,5 +1,5 @@
 -- ════════════════════════════════════════════════════════════════════════════════════
--- ███ SE CORRE EN AZURE, base sm_seguridad ███          (PROD 05 de 06)
+-- ███ SE CORRE EN AZURE, base sm_seguridad ███          (PROD 05 de 07)
 -- Seguridad y navegación propias de smb_react / smb_net — MIGRACIÓN de roles y asignaciones
 -- ════════════════════════════════════════════════════════════════════════════════════
 -- Requiere 01 a 04 confirmados.

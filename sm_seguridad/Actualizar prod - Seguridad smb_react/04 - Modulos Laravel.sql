@@ -1,6 +1,6 @@
 -- ════════════════════════════════════════════════════════════════════════════════════
 -- ███ SE CORRE EN AZURE, base sm_seguridad ███
--- Seguridad y navegación propias de smb_react — PANTALLAS DE LARAVEL EMBEBIDAS   (PROD 04 de 06)
+-- Seguridad y navegación propias de smb_react — PANTALLAS DE LARAVEL EMBEBIDAS   (PROD 04 de 07)
 -- ════════════════════════════════════════════════════════════════════════════════════
 -- Requiere 01 a 03 confirmados. Agrega al menú de smb_react las pantallas de smb-laravel
 -- que se siguen usando, para abrirlas dentro de smb_react (iframe):

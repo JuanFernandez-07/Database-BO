@@ -1,5 +1,5 @@
 -- ════════════════════════════════════════════════════════════════════════════════════
--- ███ SE CORRE EN AZURE, base sm_seguridad ███          (PROD 06 de 06)
+-- ███ SE CORRE EN AZURE, base sm_seguridad ███          (PROD 06 de 07)
 -- Permiso para administrar la ESTRUCTURA DEL MENÚ (solo Sistemas)
 -- ════════════════════════════════════════════════════════════════════════════════════
 -- Requiere 01 a 05 confirmados.

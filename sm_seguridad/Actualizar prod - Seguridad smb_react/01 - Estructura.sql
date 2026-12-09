@@ -1,5 +1,5 @@
 -- ════════════════════════════════════════════════════════════════════════════════════
--- ███ SE CORRE EN AZURE, base sm_seguridad ███          (PROD 01 de 06)
+-- ███ SE CORRE EN AZURE, base sm_seguridad ███          (PROD 01 de 07)
 -- Seguridad y navegación propias de smb_react / smb_net — ESTRUCTURA
 -- ════════════════════════════════════════════════════════════════════════════════════
 -- Crea el esquema `seg` y sus tablas. Solo lo usan smb_react y smb_net.

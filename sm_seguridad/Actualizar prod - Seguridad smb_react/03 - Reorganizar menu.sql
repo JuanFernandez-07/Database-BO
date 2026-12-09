@@ -1,5 +1,5 @@
 -- ════════════════════════════════════════════════════════════════════════════════════
--- ███ SE CORRE EN AZURE, base sm_seguridad ███          (PROD 03 de 06)
+-- ███ SE CORRE EN AZURE, base sm_seguridad ███          (PROD 03 de 07)
 -- Seguridad y navegación propias de smb_react — ESTRUCTURA FINAL DEL MENÚ
 -- ════════════════════════════════════════════════════════════════════════════════════
 -- Requiere 01 y 02 confirmados. Solo toca el esquema seg (navegación); no cambia permisos,
