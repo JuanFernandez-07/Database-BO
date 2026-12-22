@@ -1,0 +1,47 @@
+-- ════════════════════════════════════════════════════════════════════════════════════
+-- ███ DEV (UAT) — D365Retail_UAT — Proyección (migración de Flask import a smb_net / smb_react) ███
+-- ════════════════════════════════════════════════════════════════════════════════════
+-- Este archivo NO se ejecuta: es la guía. Los scripts se corren en el orden de su número.
+--
+-- OBJETIVO
+--   Tener en UAT lo mismo que usa Flask import en producción (D365Retail), para desarrollar y probar
+--   la pantalla Operaciones › Pedidos › Proyección contra un ambiente de desarrollo.
+--   En producción existen 1 tabla y 2 SP: eso es lo único que se crea.
+--
+-- ─── ORDEN ──────────────────────────────────────────────────────────────────────────
+--
+--   01  Tabla IFC_Distribuciones_v2           Misma estructura, PK e índices que prod.
+--   02  SP de Flask (copia de prod)           IFC_Pr_InsertaProyYDistribucion_v2 (envío a 365) e
+--                                             IFC_Pr_MuestraDetalleDistribucione_v3 (listado), sin cambios.
+--
+--   03 y 04: EN PAUSA, NO EJECUTAR. Quedan como referencia de mejoras opcionales (parámetros, bitácora,
+--   SP de carga). Por ahora la app hace lo mismo que Flask con consultas parametrizadas desde smb_net.
+--
+-- ─── CÓMO CORRER 01 Y 02 ────────────────────────────────────────────────────────────
+--
+--   1. Abrir el script en una ventana NUEVA, conectada directamente a D365Retail_UAT
+--      (Azure SQL no permite USE).
+--   2. Ejecutarlo completo: corre en transacción y NO confirma solo.
+--   3. Revisar el control del final.
+--   4. En LA MISMA ventana: COMMIT TRANSACTION; (o ROLLBACK TRANSACTION; si algo no cuadra).
+--   5. SELECT @@TRANCOUNT; debe dar 0.
+--
+-- ─── QUÉ REVISAR ────────────────────────────────────────────────────────────────────
+--
+--   01  columnas = 11; índices: IFC_Distribuciones_v2_PK (5 llaves), IFC_Dist_v2EstatusFecha20240805
+--       (2 llaves + 6 incluidas), IX_update (4 llaves); transaccion_abierta = 1 → COMMIT.
+--   02  salen los 2 SP con fecha de hoy; transaccion_abierta = 1 → COMMIT.
+--
+-- ─── NOTAS ──────────────────────────────────────────────────────────────────────────
+--
+--   - No se toca InventTransferOrder, InventTransferLine ni InventTransferPackingSlip: ya existen en
+--     UAT y solo el SP de envío inserta en ellas, igual que en prod.
+--   - UAT es Azure SQL: GETDATE() devuelve hora UTC (6 horas más que Guatemala). Las fechas de
+--     creación y la hora dentro del TransferId saldrán adelantadas en dev; en prod no pasa.
+--   - La tabla queda vacía: los datos se cargan desde la pantalla nueva con un Excel de prueba.
+--
+-- ─── SI HAY QUE VOLVER ATRÁS ────────────────────────────────────────────────────────
+--
+--   DROP PROCEDURE dbo.IFC_Pr_MuestraDetalleDistribucione_v3;
+--   DROP PROCEDURE dbo.IFC_Pr_InsertaProyYDistribucion_v2;
+--   DROP TABLE dbo.IFC_Distribuciones_v2;

@@ -3,6 +3,8 @@
 --   después del 08: Dallas volvería a leerse de RankingGNDSALE.
 -- ⚠ El script 10 integra vta.rvd_GuardarBloque en vta.rvd_GuardarDocumentos y borra el tipo
 --   vta.rvd_resumen_bloque: este archivo ya no aplica.
+-- ⚠ Produccion V3/02 reemplaza vta.rvd_ReintentarDiasPendientes (sección 5) por una versión con límite de
+--   tiempo y una vez por tienda. NO volver a correr la sección 5 después de V3.
 -- ════════════════════════════════════════════════════════════════════════════════════
 -- ███ SE CORRE EN AZURE, base sm_backoffice ███   — NO en KIO
 -- PRODUCCIÓN V2 · Bloques que se corrigen solos. Requiere 02 ya ejecutado.

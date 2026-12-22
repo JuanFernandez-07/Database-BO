@@ -1,4 +1,7 @@
 -- ════════════════════════════════════════════════════════════════════════════════════
+-- ⚠ Produccion V3/03 quita el reintento de este job y lo pasa al job "(reintentos)". NO volver a correr
+--   este archivo después de V3: el reintento volvería a atrasar la importación.
+-- ════════════════════════════════════════════════════════════════════════════════════
 -- ███ SE CORRE EN AZURE, base msdb (SQL Server Agent del servidor de sm_backoffice) ███
 -- PRODUCCIÓN V2 · Paso 3 de 4 · ÚNICO job del Ranking de Ventas.
 -- Requiere el paso 2 ejecutado y vta.rvd_ImportarVentaRanking probado a mano (sección 7.1).
